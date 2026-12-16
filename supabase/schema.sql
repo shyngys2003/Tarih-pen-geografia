@@ -33,6 +33,7 @@ create table if not exists public.game_questions (
   explanation text not null default '',
   points integer not null default 10 check (points between 1 and 1000),
   created_at timestamptz not null default now(),
+  played boolean not null default false,
   check (jsonb_typeof(options) = 'array' and jsonb_array_length(options) between 2 and 8),
   unique(room_id, stage_index, order_index)
 );
@@ -56,6 +57,8 @@ create table if not exists public.team_answers (
   submitted_at timestamptz not null default now(),
   unique(question_id, team_id)
 );
+
+alter table public.game_questions add column if not exists played boolean not null default false;
 
 create index if not exists game_questions_room_order_idx on public.game_questions(room_id, stage_index, order_index);
 create index if not exists team_answers_room_question_idx on public.team_answers(room_id, question_id);
@@ -152,7 +155,7 @@ begin
     question_type=excluded.question_type,prompt=excluded.prompt,options=excluded.options,
     correct_option=excluded.correct_option,explanation=excluded.explanation,points=excluded.points
   returning * into v_question;
-  delete from public.team_answers where question_id=v_question.id;
+  if v_question.played then raise exception 'QUESTION_ALREADY_PLAYED'; end if;
   update public.room_game_state set question_id=v_question.id,state='active',
     deadline=now()+make_interval(secs=>p_duration_seconds),updated_at=now() where room_id=p_room_id;
   update public.game_rooms set status='running' where id=p_room_id;
@@ -217,6 +220,7 @@ begin
   select question_id,state into v_question_id,v_state from public.room_game_state where room_id=p_room_id for update;
   if v_question_id is null or v_state <> 'active' then raise exception 'NO_ACTIVE_QUESTION'; end if;
   update public.room_game_state set state='closed',deadline=null,updated_at=now() where room_id=p_room_id;
+  update public.game_questions set played=true where id=v_question_id;
   update public.room_teams t set score=t.score+a.awarded_points
   from (select team_id,sum(awarded_points)::integer awarded_points from public.team_answers
         where question_id=v_question_id group by team_id) a
