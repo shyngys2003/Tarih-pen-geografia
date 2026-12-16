@@ -256,7 +256,7 @@ function App() {
 
         {page === 'teacher' && <TeacherDashboard teams={teams} setTeams={setTeams} questions={questions} setQuestions={setQuestions} stages={stages} onStartStage={startStage} onSaveResults={saveResults}/>}
 
-        {page === 'cloud' && <CloudRoom/>}
+        {page === 'cloud' && <CloudRoom questions={questions} stages={stages}/>}
 
         {page === 'awards' && <section className="content-page">
           <PageTitle icon={<Award/>} kicker="МАРАПАТТАУ РӘСІМІ" title="Жеңімпаздарды марапаттау" desc="Нәтижелерді сақтап, жеңімпаз командаларға диплом дайындаңыз."/>
