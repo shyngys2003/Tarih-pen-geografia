@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import CloudRoom from './CloudRoom'\nimport TeacherDashboard from './TeacherDashboard'
+import CloudRoom from './CloudRoom'
+import TeacherDashboard from './TeacherDashboard'
 import {
   Award, Cloud, BookOpen, Compass, Flag, Globe2, Home, Layers, Map, Menu,
   Music2, Pause, Play, Printer, RotateCcw, Settings, Shield, Sparkles,
@@ -43,7 +44,10 @@ function App() {
   const [teams, setTeams] = useState<Team[]>(() => {
     try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw).teams ?? initialTeams : initialTeams } catch { return initialTeams }
   })
-  const [questions, setQuestions] = useState<Question[]>(() => {\n    try { return JSON.parse(localStorage.getItem('tarih-geografia-questions') || 'null') ?? questionsDefault } catch { return questionsDefault }\n  })\n  const [activeTeam, setActiveTeam] = useState(1)
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    try { return JSON.parse(localStorage.getItem('tarih-geografia-questions') || 'null') ?? questionsDefault } catch { return questionsDefault }
+  })
+  const [activeTeam, setActiveTeam] = useState(1)
   const [activeStage, setActiveStage] = useState(0)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
@@ -67,6 +71,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('tarih-geografia-history', JSON.stringify(history))
   }, [history])
+
+  useEffect(() => {
+    localStorage.setItem('tarih-geografia-questions', JSON.stringify(questions))
+  }, [questions])
 
   useEffect(() => {
     if (!timerRunning || seconds <= 0) return
@@ -126,7 +134,8 @@ function App() {
     { id: 'map', label: 'Карта', icon: Map },
     { id: 'results', label: 'Нәтиже', icon: Trophy },
     { id: 'awards', label: 'Марапаттау', icon: Award },
-    { id: 'teacher', label: 'Мұғалім панелі', icon: Monitor },\n    { id: 'cloud', label: 'Онлайн ойын', icon: Cloud }
+    { id: 'teacher', label: 'Мұғалім панелі', icon: Monitor },
+    { id: 'cloud', label: 'Онлайн ойын', icon: Cloud }
   ]
 
   return <div className="app-shell">
@@ -245,7 +254,9 @@ function App() {
           <div className="panel history-panel"><h3>САҚТАЛҒАН ОЙЫНДАР</h3>{history.length ? history.map((h,i)=><div className="history-row" key={i}><span><Clock3 size={15}/>{h.date}</span><b>{Math.max(...h.teams.map(t=>t.score))} ұпай — үздік нәтиже</b></div>) : <p className="muted">Әзірге сақталған ойын жоқ.</p>}</div>
         </section>}
 
-        {page === 'teacher' && <TeacherDashboard teams={teams} setTeams={setTeams} questions={questions} setQuestions={setQuestions} stages={stages} onStartStage={startStage} onSaveResults={saveResults}/>}\n\n        {page === 'cloud' && <CloudRoom/>}
+        {page === 'teacher' && <TeacherDashboard teams={teams} setTeams={setTeams} questions={questions} setQuestions={setQuestions} stages={stages} onStartStage={startStage} onSaveResults={saveResults}/>}
+
+        {page === 'cloud' && <CloudRoom/>}
 
         {page === 'awards' && <section className="content-page">
           <PageTitle icon={<Award/>} kicker="МАРАПАТТАУ РӘСІМІ" title="Жеңімпаздарды марапаттау" desc="Нәтижелерді сақтап, жеңімпаз командаларға диплом дайындаңыз."/>
