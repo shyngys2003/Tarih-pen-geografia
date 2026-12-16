@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { BookOpen, Clock3, Play, Pause, Plus, Save, Trash2, Users, Trophy, Pencil, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 
 type Team = { id: number; name: string; subtitle: string; color: string; score: number }
@@ -7,7 +8,7 @@ type Stage = { title: string; short: string; icon: string; desc: string }
 
 type Props = {
   teams: Team[]
-  setTeams: React.Dispatch<React.SetStateAction<Team[]>>
+  setTeams: Dispatch<SetStateAction<Team[]>>
   questions: Question[]
   setQuestions: React.Dispatch<React.SetStateAction<Question[]>>
   stages: Stage[]
