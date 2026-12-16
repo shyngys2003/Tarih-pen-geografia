@@ -87,7 +87,7 @@ as $$
 $$;
 
 -- Remove stale policies from earlier schema iterations before installing the current policy set.
-do $
+do $$
 declare p record;
 begin
   for p in
@@ -98,7 +98,7 @@ begin
   loop
     execute format('drop policy if exists %I on %I.%I',p.policyname,p.schemaname,p.tablename);
   end loop;
-end $;
+end $$;
 
 drop policy if exists "room participants can read room" on public.game_rooms;
 drop policy if exists "room participants can read teams" on public.room_teams;
