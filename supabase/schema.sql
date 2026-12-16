@@ -201,13 +201,13 @@ end; $$;
 
 
 create or replace function public.get_my_room_answer(p_room_id uuid,p_question_id uuid)
-returns jsonb language plpgsql stable security definer set search_path = public as $
+returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_team_id uuid;
 begin
   select id into v_team_id from public.room_teams where room_id=p_room_id and user_id=auth.uid();
   if v_team_id is null then raise exception 'TEAM_NOT_IN_ROOM'; end if;
   return jsonb_build_object('submitted',exists(select 1 from public.team_answers where room_id=p_room_id and question_id=p_question_id and team_id=v_team_id));
-end; $;
+end; $$;
 
 create or replace function public.finish_room_question(p_room_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
