@@ -88,7 +88,6 @@ drop policy if exists "room participants can read teams" on public.room_teams;
 drop policy if exists "host can read questions" on public.game_questions;
 drop policy if exists "room participants can read game state" on public.room_game_state;
 drop policy if exists "host can read answers" on public.team_answers;
-drop policy if exists "team can read own answer" on public.team_answers;
 
 create policy "room participants can read room" on public.game_rooms for select to authenticated
 using (public.is_room_participant(id));
@@ -100,8 +99,6 @@ create policy "room participants can read game state" on public.room_game_state 
 using (public.is_room_participant(room_id));
 create policy "host can read answers" on public.team_answers for select to authenticated
 using (public.is_room_host(room_id));
-create policy "team can read own answer" on public.team_answers for select to authenticated
-using (exists(select 1 from public.room_teams t where t.id = team_answers.team_id and t.user_id = auth.uid()));
 
 create or replace function public.create_game_room(p_title text default 'Тарих пен география тоғысқанда')
 returns public.game_rooms language plpgsql security definer set search_path = public, extensions as $$
@@ -155,6 +152,7 @@ begin
     question_type=excluded.question_type,prompt=excluded.prompt,options=excluded.options,
     correct_option=excluded.correct_option,explanation=excluded.explanation,points=excluded.points
   returning * into v_question;
+  delete from public.team_answers where question_id=v_question.id;
   update public.room_game_state set question_id=v_question.id,state='active',
     deadline=now()+make_interval(secs=>p_duration_seconds),updated_at=now() where room_id=p_room_id;
   update public.game_rooms set status='running' where id=p_room_id;
@@ -198,15 +196,26 @@ begin
   return jsonb_build_object('accepted',true,'message','Жауабыңыз қабылданды.');
 end; $$;
 
+
+create or replace function public.get_my_room_answer(p_room_id uuid,p_question_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $
+declare v_team_id uuid;
+begin
+  select id into v_team_id from public.room_teams where room_id=p_room_id and user_id=auth.uid();
+  if v_team_id is null then raise exception 'TEAM_NOT_IN_ROOM'; end if;
+  return jsonb_build_object('submitted',exists(select 1 from public.team_answers where room_id=p_room_id and question_id=p_question_id and team_id=v_team_id));
+end; $;
+
 create or replace function public.finish_room_question(p_room_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_question_id uuid;
 declare v_correct integer;
 declare v_total integer;
+declare v_state text;
 begin
   if not public.is_room_host(p_room_id) then raise exception 'HOST_ONLY'; end if;
-  select question_id into v_question_id from public.room_game_state where room_id=p_room_id for update;
-  if v_question_id is null then raise exception 'NO_ACTIVE_QUESTION'; end if;
+  select question_id,state into v_question_id,v_state from public.room_game_state where room_id=p_room_id for update;
+  if v_question_id is null or v_state <> 'active' then raise exception 'NO_ACTIVE_QUESTION'; end if;
   update public.room_game_state set state='closed',deadline=null,updated_at=now() where room_id=p_room_id;
   update public.room_teams t set score=t.score+a.awarded_points
   from (select team_id,sum(awarded_points)::integer awarded_points from public.team_answers
@@ -233,6 +242,7 @@ grant execute on function public.join_game_room(text,text) to authenticated;
 grant execute on function public.publish_room_question(uuid,integer,integer,text,text,jsonb,integer,text,integer,integer) to authenticated;
 grant execute on function public.get_live_room_question(uuid) to authenticated;
 grant execute on function public.submit_room_answer(uuid,integer) to authenticated;
+grant execute on function public.get_my_room_answer(uuid,uuid) to authenticated;
 grant execute on function public.finish_room_question(uuid) to authenticated;
 grant execute on function public.change_room_team_score(uuid,integer) to authenticated;
 
