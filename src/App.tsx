@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import CloudRoom from './CloudRoom'
+import TeacherDashboard from './TeacherDashboard'
 import {
   Award, Cloud, BookOpen, Compass, Flag, Globe2, Home, Layers, Map, Menu,
   Music2, Pause, Play, Printer, RotateCcw, Settings, Shield, Sparkles,
@@ -25,7 +26,7 @@ const stages = [
   { title: 'Тәуелсіздік тағылымы', short: 'Тәуелсіздік', icon: '⭐', desc: 'Тәуелсіз Қазақстан және мемлекеттік рәміздер' }
 ]
 
-const questions: Question[] = [
+const questionsDefault: Question[] = [
   { id: 1, stage: 0, type: 'Тарихи дерек', prompt: 'Қазақ хандығының негізін қалаған хандарды көрсетіңіз.', options: ['Абылай хан мен Кенесары хан', 'Керей хан мен Жәнібек хан', 'Қасым хан мен Есім хан', 'Тәуке хан мен Әбілқайыр хан'], answer: 1, explanation: 'Қазақ хандығының негізін Керей мен Жәнібек хандар қалаған.', points: 10 },
   { id: 2, stage: 0, type: 'Тарихи тұлға', prompt: '«Жеті жарғы» заңдар жинағы қай ханның тұсында жүйеленді?', options: ['Тәуке хан', 'Абылай хан', 'Қасым хан', 'Хақназар хан'], answer: 0, explanation: '«Жеті жарғы» Тәуке хан тұсында жүйеленді.', points: 10 },
   { id: 3, stage: 1, type: 'Географиялық білім', prompt: 'Қазақстандағы ең биік шың қалай аталады?', options: ['Мұзтау', 'Хан Тәңірі', 'Бесбақан', 'Талғар шыңы'], answer: 1, explanation: 'Хан Тәңірі шыңы Қазақстанның ең биік нүктелерінің бірі, биіктігі мұз жамылғысымен 6995 м.', points: 10 },
@@ -42,6 +43,9 @@ function App() {
   const [page, setPage] = useState('home')
   const [teams, setTeams] = useState<Team[]>(() => {
     try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw).teams ?? initialTeams : initialTeams } catch { return initialTeams }
+  })
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    try { return JSON.parse(localStorage.getItem('tarih-geografia-questions') || 'null') ?? questionsDefault } catch { return questionsDefault }
   })
   const [activeTeam, setActiveTeam] = useState(1)
   const [activeStage, setActiveStage] = useState(0)
@@ -67,6 +71,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('tarih-geografia-history', JSON.stringify(history))
   }, [history])
+
+  useEffect(() => {
+    localStorage.setItem('tarih-geografia-questions', JSON.stringify(questions))
+  }, [questions])
 
   useEffect(() => {
     if (!timerRunning || seconds <= 0) return
@@ -126,6 +134,7 @@ function App() {
     { id: 'map', label: 'Карта', icon: Map },
     { id: 'results', label: 'Нәтиже', icon: Trophy },
     { id: 'awards', label: 'Марапаттау', icon: Award },
+    { id: 'teacher', label: 'Мұғалім панелі', icon: Monitor },
     { id: 'cloud', label: 'Онлайн ойын', icon: Cloud }
   ]
 
@@ -245,7 +254,9 @@ function App() {
           <div className="panel history-panel"><h3>САҚТАЛҒАН ОЙЫНДАР</h3>{history.length ? history.map((h,i)=><div className="history-row" key={i}><span><Clock3 size={15}/>{h.date}</span><b>{Math.max(...h.teams.map(t=>t.score))} ұпай — үздік нәтиже</b></div>) : <p className="muted">Әзірге сақталған ойын жоқ.</p>}</div>
         </section>}
 
-        {page === 'cloud' && <CloudRoom/>}
+        {page === 'teacher' && <TeacherDashboard teams={teams} setTeams={setTeams} questions={questions} setQuestions={setQuestions} stages={stages} onStartStage={startStage} onSaveResults={saveResults}/>}
+
+        {page === 'cloud' && <CloudRoom questions={questions} stages={stages}/>}
 
         {page === 'awards' && <section className="content-page">
           <PageTitle icon={<Award/>} kicker="МАРАПАТТАУ РӘСІМІ" title="Жеңімпаздарды марапаттау" desc="Нәтижелерді сақтап, жеңімпаз командаларға диплом дайындаңыз."/>
