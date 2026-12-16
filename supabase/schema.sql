@@ -255,6 +255,20 @@ begin
   return v_team;
 end; $$;
 
+revoke all on function public.is_room_host(uuid) from public, anon;
+revoke all on function public.is_room_participant(uuid) from public, anon;
+grant execute on function public.is_room_host(uuid) to authenticated;
+grant execute on function public.is_room_participant(uuid) to authenticated;
+
+revoke all on function public.create_game_room(text) from public, anon;
+revoke all on function public.join_game_room(text,text) from public, anon;
+revoke all on function public.publish_room_question(uuid,integer,integer,text,text,jsonb,integer,text,integer,integer) from public, anon;
+revoke all on function public.get_live_room_question(uuid) from public, anon;
+revoke all on function public.submit_room_answer(uuid,integer) from public, anon;
+revoke all on function public.get_my_room_answer(uuid,uuid) from public, anon;
+revoke all on function public.finish_room_question(uuid) from public, anon;
+revoke all on function public.change_room_team_score(uuid,integer) from public, anon;
+
 grant execute on function public.create_game_room(text) to authenticated;
 grant execute on function public.join_game_room(text,text) to authenticated;
 grant execute on function public.publish_room_question(uuid,integer,integer,text,text,jsonb,integer,text,integer,integer) to authenticated;
