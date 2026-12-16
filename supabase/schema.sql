@@ -86,6 +86,20 @@ as $$
     or exists(select 1 from public.room_teams t where t.room_id = p_room_id and t.user_id = auth.uid());
 $$;
 
+-- Remove stale policies from earlier schema iterations before installing the current policy set.
+do $
+declare p record;
+begin
+  for p in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname='public'
+      and tablename in ('game_rooms','room_teams','game_questions','room_game_state','team_answers')
+  loop
+    execute format('drop policy if exists %I on %I.%I',p.policyname,p.schemaname,p.tablename);
+  end loop;
+end $;
+
 drop policy if exists "room participants can read room" on public.game_rooms;
 drop policy if exists "room participants can read teams" on public.room_teams;
 drop policy if exists "host can read questions" on public.game_questions;
