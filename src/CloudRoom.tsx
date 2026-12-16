@@ -7,7 +7,7 @@ type Room={id:string;code:string;status:string}
 type Question={id:number;stage:number;type:string;prompt:string;options:string[];answer:number;explanation:string;points:number}
 type Stage={title:string;short:string;icon:string;desc:string}
 type Live={state:'waiting'|'active'|'closed';deadline?:string;question?:{id:string;stage_index:number;order_index:number;question_type:string;prompt:string;options:string[];points:number}}
-type Answer={id:string;team_id:string;selected_option:number;is_correct:boolean;awarded_points:number}
+type Answer={id:string;team_id:string;question_id:string;selected_option:number;is_correct:boolean;awarded_points:number}
 const url=import.meta.env.VITE_SUPABASE_URL as string|undefined
 const key=import.meta.env.VITE_SUPABASE_ANON_KEY as string|undefined
 const db=url&&key?createClient(url,key):null
@@ -21,9 +21,10 @@ export default function CloudRoom({questions,stages}:{questions:Question[];stage
  const stageQuestions=useMemo(()=>questions.filter(q=>q.stage===stage),[questions,stage])
  const selectedQuestion=stageQuestions.find(q=>q.id===questionId)??stageQuestions[0]
  const sorted=[...teams].sort((a,b)=>b.score-a.score)
+ const currentAnswers=answers.filter(a=>a.question_id===live.question?.id)
  const refreshTeams=async(id:string)=>{if(!db)return;const {data,error}=await db.from('room_teams').select('id,team_name,score,joined_at').eq('room_id',id).order('joined_at');if(error)setMessage(error.message);else setTeams((data??[]) as Team[])}
  const refreshLive=async(id:string)=>{if(!db)return;const {data,error}=await db.rpc('get_live_room_question',{p_room_id:id});if(error)setMessage(error.message);else{const next=data as Live;setLive(next);setChoice(null);if(role==='team'&&myTeam&&next.question?.id){const {data:mine}=await db.rpc('get_my_room_answer',{p_room_id:id,p_question_id:next.question.id});setSubmitted(Boolean((mine as {submitted?:boolean}|null)?.submitted))}else setSubmitted(false)}}
- const refreshAnswers=async(id:string)=>{if(!db)return;const {data,error}=await db.from('team_answers').select('id,team_id,selected_option,is_correct,awarded_points').eq('room_id',id);if(error)setMessage(error.message);else setAnswers((data??[]) as Answer[])}
+ const refreshAnswers=async(id:string)=>{if(!db)return;const {data,error}=await db.from('team_answers').select('id,team_id,question_id,selected_option,is_correct,awarded_points').eq('room_id',id);if(error)setMessage(error.message);else setAnswers((data??[]) as Answer[])}
  useEffect(()=>{if(!db||!room)return;void refreshTeams(room.id);void refreshLive(room.id);if(role==='host')void refreshAnswers(room.id)
   const ch=db.channel('game-room-'+room.id).on('postgres_changes',{event:'*',schema:'public',table:'room_teams',filter:'room_id=eq.'+room.id},()=>void refreshTeams(room.id))
    .on('postgres_changes',{event:'*',schema:'public',table:'room_game_state',filter:'room_id=eq.'+room.id},()=>{void refreshLive(room.id);if(role==='host')void refreshAnswers(room.id)})
@@ -55,7 +56,7 @@ export default function CloudRoom({questions,stages}:{questions:Question[];stage
      <div className="cloud-live-clock"><Clock3/><strong>{String(Math.floor(seconds/60)).padStart(2,'0')}:{String(seconds%60).padStart(2,'0')}</strong><span>{live.state==='active'?'УАҚЫТ ҚАЛДЫ':live.state==='closed'?'АЯҚТАЛДЫ':'КҮТУДЕ'}</span></div>
      <button className="outline-button" disabled={busy||live.state!=='active'} onClick={finish}><Square size={14}/> СҰРАҚТЫ АЯҚТАУ ЖӘНЕ ҰПАЙ БЕРУ</button>
      {revealed&&live.question&&<div className="cloud-answer-reveal"><b>ДҰРЫС ЖАУАП</b><p>{questions.find(q=>q.id===live.question?.order_index)?.options[questions.find(q=>q.id===live.question?.order_index)?.answer??0]}</p><small>{questions.find(q=>q.id===live.question?.order_index)?.explanation}</small></div>}
-     <h3><Users size={16}/> Жауаптар ({answers.length})</h3>{answers.map(a=><div className="cloud-answer-row" key={a.id}><span>{teams.find(t=>t.id===a.team_id)?.team_name??'Команда'}</span><b>{String.fromCharCode(65+a.selected_option)}</b><small>{revealed?(a.is_correct?'ДҰРЫС':'ҚАТЕ'):'ЖАУАП БЕРДІ'}</small></div>)}
+     <h3><Users size={16}/> Жауаптар ({currentAnswers.length})</h3>{currentAnswers.map(a=><div className="cloud-answer-row" key={a.id}><span>{teams.find(t=>t.id===a.team_id)?.team_name??'Команда'}</span><b>{String.fromCharCode(65+a.selected_option)}</b><small>{revealed?(a.is_correct?'ДҰРЫС':'ҚАТЕ'):'ЖАУАП БЕРДІ'}</small></div>)}
     </div>:<div className="cloud-participant">{myTeam&&<p>Команда: <b>{myTeam.team_name}</b></p>}
      {live.state==='active'&&live.question?<><div className="cloud-live-clock"><Clock3/><strong>{String(Math.floor(seconds/60)).padStart(2,'0')}:{String(seconds%60).padStart(2,'0')}</strong><span>ҚАЛҒАН УАҚЫТ</span></div><small>{live.question.question_type} · {live.question.points} ұпай</small><h2>{live.question.prompt}</h2><div className="cloud-live-options">{live.question.options.map((o,i)=><button key={i} className={choice===i?'selected':''} disabled={submitted||busy||seconds===0} onClick={()=>setChoice(i)}><b>{String.fromCharCode(65+i)}</b>{o}</button>)}</div><button className="gold-button" disabled={choice===null||Boolean(ownAnswer)||busy||seconds===0} onClick={submit}><Send size={15}/> ЖАУАПТЫ ЖІБЕРУ</button>{ownAnswer&&<p className="cloud-submitted">Жауабыңыз қабылданды. Мұғалімнің шешімін күтіңіз.</p>}</>:<div className="cloud-empty"><Clock3/><b>{live.state==='closed'?'Сұрақ аяқталды':'Мұғалімнің сұрағын күтіңіз'}</b><small>Келесі сұрақ автоматты түрде осы экранда ашылады.</small></div>}
     </div>}
